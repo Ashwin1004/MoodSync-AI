@@ -1,0 +1,16 @@
+# Core audio, DSP, and API dependencies (main environment)
+elevenlabs>=1.50.0
+httpx>=0.27.0
+librosa>=0.10.2
+soundfile>=0.12.1
+numpy>=1.26.0
+scipy>=1.11.0
+pyloudnorm>=0.1.1
+python-dotenv>=1.0.0
+pydantic>=2.7.0
+pydub>=0.25.1
+pytest>=8.0.0
+
+# Stem separation (installed in isolated .venv_spleeter on Python 3.11 due to
+# spleeter's legacy httpx<0.20 and numpy<2.0 pins):
+#   spleeter>=2.4.0

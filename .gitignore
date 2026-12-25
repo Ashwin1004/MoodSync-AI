@@ -1,0 +1,50 @@
+# Environment & secrets (never commit API keys)
+.env
+.env.*
+!.env.example
+
+# Python environments & caches
+.venv/
+.venv_spleeter/
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Downloaded model weights, local SQLite databases, generated audio & temp logs
+pretrained_models/
+outputs/
+phase0/outputs/
+*_manifest.json
+tmp/
+temp/
+*.log
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# IDE / OS / Machine-specific tooling
+.vscode/
+.idea/
+.npmrc
+Thumbs.db
+.DS_Store
+
+# Frontend builds, caches & packages
+node_modules/
+frontend/node_modules/
+frontend/.cache/
+frontend/dist/
+frontend/.env
+!frontend/.env.example
+*.tsbuildinfo

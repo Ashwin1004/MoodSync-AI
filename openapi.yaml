@@ -1,0 +1,466 @@
+openapi: 3.1.0
+info:
+  title: MoodSync AI Background Music Engine
+  version: 1.0.0
+  description: |
+    Standalone local API for MoodSync AI instrumental background music generation,
+    commercially usable stem separation, loudness mastering (-16 LUFS, <= -1 dBTP),
+    SQLite job persistence, local artifact HTTP downloads, idempotent job submission,
+    and HMAC-SHA256 webhooks.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local standalone FastAPI server
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Liveness check
+      security: []
+      responses:
+        "200":
+          description: Service is alive
+          headers:
+            X-Correlation-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                service: moodsync-ai
+                version: 1.0.0
+  /ready:
+    get:
+      tags: [System]
+      summary: Readiness check for SQLite database and local artifact storage
+      security: []
+      responses:
+        "200":
+          description: SQLite database and local storage directory are ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+              example:
+                ready: true
+                checks:
+                  database: true
+                  storage: true
+        "503":
+          description: One or more local checks failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+  /api/v1/music/jobs:
+    post:
+      tags: [Music Jobs]
+      summary: Submit an asynchronous background music generation job
+      description: |
+        Creates a queued background music job processed asynchronously in a local worker thread pool.
+        Supply `Idempotency-Key` to safely retry requests without duplicating generation work.
+        Reusing an `Idempotency-Key` with a different payload returns `409 Conflict`.
+
+        When `callback_url` is provided, completion and failure payloads are POSTed with
+        an `X-IncuBrix-Signature` header formatted as `t=<unix_timestamp>,v1=<hmac_sha256_hex>`
+        computed over `<timestamp>.<canonical_json_body>` using `WEBHOOK_SECRET`.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Unique client key guaranteeing safe idempotent retries
+          schema:
+            type: string
+            maxLength: 128
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          description: Optional request tracing ID propagated to logs, worker, and callbacks
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMusicJobRequest"
+            example:
+              prompt: "Lo-fi music with soft drums, relaxing piano and warm bass."
+              duration_seconds: 30.0
+              instrumental: true
+              requested_bpm: 76.0
+              requested_key: "C major"
+      responses:
+        "202":
+          description: Job accepted and queued for background processing
+          headers:
+            X-Correlation-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMusicJobResponse"
+              example:
+                job_id: "9b4f51f1-77a4-4f2d-84fb-80a85b86416c"
+                status: "queued"
+                created_at: "2026-12-22T17:00:00Z"
+                status_url: "/api/v1/jobs/9b4f51f1-77a4-4f2d-84fb-80a85b86416c"
+        "401":
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Idempotency-Key reused with a different payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Request validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Local background executor unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/jobs/{job_id}:
+    get:
+      tags: [Music Jobs]
+      summary: Retrieve job status, progress, errors, and local download URLs
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job status details
+          headers:
+            X-Correlation-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobStatusResponse"
+              example:
+                job_id: "9b4f51f1-77a4-4f2d-84fb-80a85b86416c"
+                status: "completed"
+                progress: 100
+                created_at: "2026-12-22T17:00:00Z"
+                updated_at: "2026-12-22T17:01:05Z"
+                error: null
+                result_urls:
+                  mix_wav: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/mix_wav"
+                  mix_mp3: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/mix_mp3"
+                  drums: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/drums"
+                  bass: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/bass"
+                  harmony: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/harmony"
+                  manifest: "http://127.0.0.1:8000/api/v1/jobs/9b4f51f1/files/manifest"
+        "401":
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/jobs/{job_id}/retry:
+    post:
+      tags: [Music Jobs]
+      summary: Retry or regenerate a failed or validation-failed music job
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Job re-queued for processing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateMusicJobResponse"
+        "401":
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Job is currently active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/jobs/{job_id}/files/{artifact_name}:
+    get:
+      tags: [Music Jobs]
+      summary: Download a generated mix, stem WAV, or manifest JSON file
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: artifact_name
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [mix_wav, mix_mp3, drums, bass, harmony, vocals_residual, manifest]
+      responses:
+        "200":
+          description: Generated audio or manifest file stream
+          content:
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Invalid artifact name or unsafe path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Job or artifact not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Job artifacts are not yet completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    CreateMusicJobRequest:
+      type: object
+      required: [prompt, duration_seconds]
+      properties:
+        prompt:
+          type: string
+          minLength: 2
+          maxLength: 2000
+        duration_seconds:
+          type: number
+          format: float
+          minimum: 3.0
+          maximum: 600.0
+        instrumental:
+          type: boolean
+          default: true
+        requested_bpm:
+          type: ["number", "null"]
+          minimum: 40.0
+          maximum: 210.0
+        requested_key:
+          type: ["string", "null"]
+          maxLength: 32
+        callback_url:
+          type: ["string", "null"]
+          format: uri
+    CreateMusicJobResponse:
+      type: object
+      required: [job_id, status, created_at, status_url]
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, processing, completed, validation_failed, failed]
+        created_at:
+          type: string
+          format: date-time
+        status_url:
+          type: string
+    JobResultUrls:
+      type: object
+      properties:
+        mix_wav:
+          type: ["string", "null"]
+        mix_mp3:
+          type: ["string", "null"]
+        drums:
+          type: ["string", "null"]
+        bass:
+          type: ["string", "null"]
+        guitar:
+          type: ["string", "null"]
+        piano:
+          type: ["string", "null"]
+        harmony:
+          type: ["string", "null"]
+        vocals_residual:
+          type: ["string", "null"]
+        manifest:
+          type: ["string", "null"]
+    JobStatusResponse:
+      type: object
+      required: [job_id, status, processing_status, validation_status, progress, created_at, updated_at]
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+          enum: [queued, processing, completed, validation_failed, failed]
+        processing_status:
+          type: string
+          enum: [queued, processing, completed, failed]
+        validation_status:
+          type: string
+          enum: [pending, passed, failed, not_run]
+        validation_passed:
+          type: ["boolean", "null"]
+        technical_validation_passed:
+          type: ["boolean", "null"]
+        stem_separation_passed:
+          type: ["boolean", "null"]
+        source_presence_passed:
+          type: ["boolean", "null"]
+        prompt_fidelity_passed:
+          type: ["boolean", "null"]
+        vocal_compliance_passed:
+          type: ["boolean", "null"]
+        requested_instruments:
+          type: array
+          items:
+            type: string
+        detected_instruments:
+          type: array
+          items:
+            type: string
+        missing_required_instruments:
+          type: array
+          items:
+            type: string
+        instrument_presence_checks:
+          type: array
+          items:
+            type: object
+        validation_errors:
+          type: array
+          items:
+            type: string
+        validation_checks:
+          oneOf:
+            - type: object
+              additionalProperties:
+                type: boolean
+            - type: "null"
+        warnings:
+          type: array
+          items:
+            type: string
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        error:
+          oneOf:
+            - $ref: "#/components/schemas/ErrorDetail"
+            - type: "null"
+        result_urls:
+          oneOf:
+            - $ref: "#/components/schemas/JobResultUrls"
+            - type: "null"
+        retry_url:
+          type: ["string", "null"]
+    ErrorDetail:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        retryable:
+          type: boolean
+        details: {}
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+    HealthResponse:
+      type: object
+      required: [status, service, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+        version:
+          type: string
+    ReadyResponse:
+      type: object
+      required: [ready, checks]
+      properties:
+        ready:
+          type: boolean
+        checks:
+          type: object
+          additionalProperties:
+            type: boolean
