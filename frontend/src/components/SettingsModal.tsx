@@ -78,6 +78,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             Status: <span className="text-[#E6A94E]">{connection.status}</span>
             {connection.lastConnectedAt ? ` · Last OK ${connection.lastConnectedAt}` : ""}
           </div>
+          {connection.errorMessage && (
+            <div className="mt-1 text-[#C87A42]">{connection.errorMessage}</div>
+          )}
         </div>
 
         <form onSubmit={(e) => void handleSave(e)} className="mt-5 space-y-4">
@@ -93,7 +96,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               type="text"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder="(Blank = Vite Proxy to http://127.0.0.1:8089)"
+              placeholder="(Blank = Vite Proxy to http://127.0.0.1:8090)"
               className="mt-2 w-full rounded border border-[#362C22] bg-[#0C0B09] px-3.5 py-2 font-mono text-xs text-[#F1E5D0] placeholder-[#D5C09C]/40 focus:border-[#E6A94E] focus:outline-none"
             />
           </div>

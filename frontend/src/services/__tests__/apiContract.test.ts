@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { resolveBackendUrl } from "../api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getDisplayBackendTarget, moodSyncApi, resolveBackendUrl } from "../api";
 import { isTerminalStatus } from "../../hooks/useJobPolling";
 import { computeStemEffectiveGains } from "../stemMixerEngine";
 import { classifyStemStatus, resolveStemAudioUrls } from "../stemStatus";
@@ -26,11 +26,40 @@ function makeBaseJob(overrides: Partial<JobStatusResponse> = {}): JobStatusRespo
 }
 
 describe("MoodSync API client & separated-stem console", () => {
-  it("resolves relative paths and local URLs consistently", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("resolves relative paths and local Spring Boot URLs consistently", () => {
     expect(resolveBackendUrl("/api/v1/jobs/abc")).toContain("/api/v1/jobs/abc");
-    expect(resolveBackendUrl("http://127.0.0.1:8089/api/v1/jobs/abc/files/mix_wav")).toContain(
+    expect(resolveBackendUrl("http://127.0.0.1:8090/api/v1/jobs/abc/files/mix_wav")).toContain(
       "/api/v1/jobs/abc/files/mix_wav"
     );
+    expect(getDisplayBackendTarget()).toContain("8090");
+  });
+
+  it("surfaces Spring Boot 503 readiness when Python audio engine is unavailable", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ready: false,
+          checks: {
+            spring_backend: true,
+            python_engine_reachable: false,
+            python_database: false,
+            python_storage: false,
+          },
+        }),
+        { status: 503, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const readiness = await moodSyncApi.getReady();
+    expect(readiness.ready).toBe(false);
+    expect(readiness.checks.spring_backend).toBe(true);
+    expect(readiness.checks.python_engine_reachable).toBe(false);
   });
 
   it("recognizes terminal job lifecycle states so polling stops", () => {

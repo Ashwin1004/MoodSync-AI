@@ -3,15 +3,15 @@ import react from "@vitejs/plugin-react";
 
 const BACKEND_PROXY = {
   "/api": {
-    target: "http://127.0.0.1:8089",
+    target: "http://127.0.0.1:8090",
     changeOrigin: true,
   },
   "/health": {
-    target: "http://127.0.0.1:8089",
+    target: "http://127.0.0.1:8090",
     changeOrigin: true,
   },
   "/ready": {
-    target: "http://127.0.0.1:8089",
+    target: "http://127.0.0.1:8090",
     changeOrigin: true,
   },
 };

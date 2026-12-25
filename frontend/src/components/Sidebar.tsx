@@ -49,13 +49,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
         ? `v${connection.health.version}${connection.lastConnectedAt ? ` · ${connection.lastConnectedAt}` : ""}`
         : "Connected",
     },
-    degraded: {
-      dot: "bg-[#C87A42] animate-pulse",
-      label: "Reconnecting…",
-      sub: connection.lastConnectedAt
-        ? `Last online ${connection.lastConnectedAt}`
-        : "Transient backend issue",
-    },
+    degraded:
+      connection.ready && !connection.ready.ready && connection.ready.checks?.python_engine_reachable === false
+        ? {
+            dot: "bg-[#C87A42] animate-pulse",
+            label: "Audio Engine Down",
+            sub: "Spring API online · Python unavailable",
+          }
+        : {
+            dot: "bg-[#C87A42] animate-pulse",
+            label: "Reconnecting…",
+            sub: connection.errorMessage
+              ? connection.errorMessage
+              : connection.lastConnectedAt
+                ? `Last online ${connection.lastConnectedAt}`
+                : "Transient backend issue",
+          },
     checking: {
       dot: "bg-[#D5C09C] animate-pulse",
       label: "Connecting…",
@@ -64,7 +73,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     offline: {
       dot: "bg-[#8A3F40]",
       label: "Engine Offline",
-      sub: connection.errorMessage || "Backend unavailable on :8089",
+      sub: connection.errorMessage || "Backend unavailable on :8090",
     },
   }[connection.status];
 

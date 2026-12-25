@@ -85,6 +85,16 @@ export function App() {
       />
 
       <main className="lg:pl-64">
+        {connection.status === "degraded" && connection.ready && !connection.ready.ready && (
+          <div
+            role="status"
+            className="border-b border-[#8A3F40] bg-[#211C17] px-6 py-2.5 font-mono text-xs text-[#F1E5D0]"
+          >
+            <span className="font-semibold text-[#C87A42]">Service Degraded (503):</span>{" "}
+            {connection.errorMessage ||
+              "Spring Boot backend is online, but the internal Python audio engine is currently unavailable."}
+          </div>
+        )}
         <AnimatePresence mode="wait">
           {activeView === "studio" && (
             <motion.div

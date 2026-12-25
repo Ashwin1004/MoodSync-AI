@@ -8,8 +8,10 @@ info:
     SQLite job persistence, local artifact HTTP downloads, idempotent job submission,
     and HMAC-SHA256 webhooks.
 servers:
-  - url: http://127.0.0.1:8000
-    description: Local standalone FastAPI server
+  - url: http://127.0.0.1:8090
+    description: Primary Spring Boot API orchestrator
+  - url: http://127.0.0.1:8089
+    description: Internal Python FastAPI audio engine
 security:
   - BearerAuth: []
   - ApiKeyAuth: []

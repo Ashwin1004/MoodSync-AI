@@ -1,0 +1,32 @@
+server:
+  port: ${SPRING_BACKEND_PORT:8090}
+  max-http-request-header-size: 16KB
+  tomcat:
+    max-http-form-post-size: 2MB
+
+spring:
+  application:
+    name: moodsync-spring-backend
+  codec:
+    max-in-memory-size: 2MB
+
+python:
+  engine:
+    base-url: ${PYTHON_ENGINE_BASE_URL:http://127.0.0.1:8089}
+    timeout-ms: ${PYTHON_ENGINE_TIMEOUT_MS:5000}
+    stream-timeout-ms: ${PYTHON_ENGINE_STREAM_TIMEOUT_MS:120000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+info:
+  app:
+    name: MoodSync AI Spring Boot Backend
+    version: 0.1.0-SNAPSHOT
+    phase: Phase 4 - Production Readiness

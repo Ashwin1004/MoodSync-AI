@@ -48,3 +48,7 @@ frontend/dist/
 frontend/.env
 !frontend/.env.example
 *.tsbuildinfo
+
+# Java / Spring Boot Maven builds
+spring-backend/target/
+*.jar

@@ -11,7 +11,7 @@ import type {
 const STORAGE_BASE_URL_KEY = "moodsync_api_base_url";
 const STORAGE_AUTH_TOKEN_KEY = "moodsync_api_auth_token";
 const ENV_BACKEND_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() || "";
-const FALLBACK_DISPLAY_BACKEND_URL = "http://127.0.0.1:8089";
+const FALLBACK_DISPLAY_BACKEND_URL = "http://127.0.0.1:8090";
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -138,7 +138,7 @@ async function parseErrorResponse(res: Response): Promise<ApiClientError> {
 }
 
 /**
- * Resolves relative paths or backend-generated `http://127.0.0.1:8089/api/...` URLs.
+ * Resolves relative paths or backend-generated `http://127.0.0.1:8090/api/...` URLs.
  * When using the same-origin Vite studio proxy (getApiBaseUrl() === ""), rewrites local
  * `/api/...` URLs to same-origin paths so audio streaming & Web Audio AnalyserNode
  * avoid CORS tainting.
@@ -173,11 +173,11 @@ async function fetchWithTimeout(
     return fetch(url, init);
   }
   const controller = new AbortController();
-  const id = window.setTimeout(() => controller.abort(), timeoutMs);
+  const id = globalThis.setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
-    window.clearTimeout(id);
+    globalThis.clearTimeout(id);
   }
 }
 

@@ -43,7 +43,14 @@ export function useBackendHealth(pollIntervalMs = 20000): BackendConnectionState
       const nowStr = new Date().toLocaleTimeString();
       setHealth(h);
       setReady(r);
-      setErrorMessage(null);
+      const pythonDown = r?.checks?.python_engine_reachable === false;
+      setErrorMessage(
+        r && !r.ready
+          ? pythonDown
+            ? "Audio engine unavailable (503). Internal Python audio service is unreachable."
+            : "Backend readiness checks degraded (503)."
+          : null
+      );
       setConsecutiveFailures(0);
       setLastCheckedAt(nowStr);
       setLastConnectedAt(nowStr);
